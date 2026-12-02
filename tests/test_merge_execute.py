@@ -1107,6 +1107,13 @@ def test_partial_run_journal_holds_only_confirmed_moves(tmp_path):
 
 # --- Increment 5: terminal finalization (full-success only) -------------------
 
+def _merge_archive(ctl):
+    """The one package merge made in the control directory `ctl`, whatever minute it is named for."""
+    found = sorted(p for p in os.listdir(ctl) if p.startswith("photos-35-archive-") and p.endswith(".tar.gz"))
+    assert len(found) == 1, found
+    return os.path.join(ctl, found[0])
+
+
 def _ctl(ws, name):
     return os.path.join(str(ws), ".photos-ingest", name)
 
@@ -1450,7 +1457,7 @@ def test_a_sealed_workspaces_records_stay_readable(tmp_path):
         if name.endswith(".json"):
             json.loads(before[name])                                      # and reads
     assert json.loads(before["photos-31-merge-summary.json"])["status"] == "success"
-    with tarfile.open(ctl / "photos-35-archive.tar.gz") as tar:
+    with tarfile.open(_merge_archive(ctl)) as tar:
         assert ".photos-ingest/photos-31-merge-summary.json" in tar.getnames()
     assert merge._run_locked_workflow("plan", str(ws)) == 2              # refused on the seal...
     assert records() == before                                            # ...its records left as they were
@@ -1490,7 +1497,7 @@ def test_reseal_archives_the_control_directory_with_merges_records(tmp_path):
     manifest = json.loads((ctl / "photos-35-archive-manifest.json").read_text())
     assert {"photos-31-merge-summary.json", "photos-35-merge-log.json", "photos-26-complete-log.json"} <= set(manifest["contents"])
     assert not any(n.endswith(".tar.gz") for n in manifest["contents"])     # no earlier package nested in it
-    with tarfile.open(ctl / "photos-35-archive.tar.gz") as tar:
+    with tarfile.open(_merge_archive(ctl)) as tar:
         names = set(tar.getnames())
     assert names == {rec["path"] for rec in manifest["contents"].values()} | {".photos-ingest/photos-35-archive-manifest.json"}
 
@@ -1528,7 +1535,7 @@ def test_a_new_fingerprint_is_merged_and_mapped_in_merges_package(tmp_path, monk
     assert open(_ctl(ws, "photos-26-finalized-media.json"), "rb").read() == finalized_before
     manifest = json.loads(open(_ctl(ws, "photos-35-archive-manifest.json")).read())
     assert "photos-35-fingerprint-map.json" in manifest["contents"]
-    with tarfile.open(_ctl(ws, "photos-35-archive.tar.gz")) as tar:
+    with tarfile.open(_merge_archive(ws / ".photos-ingest")) as tar:
         assert ".photos-ingest/photos-35-fingerprint-map.json" in tar.getnames()
 
 
@@ -1688,8 +1695,7 @@ def test_merge_keeps_its_records_in_the_one_control_directory(tmp_path):
     import copy
     renamed = {role: f"x-{name}" for role, name in copy.deepcopy(utils.DEFAULT_FOLDERS).items()}
     records = ("photos-30-merge-plan.json", "photos-31-merge-summary.json", "photos-35-merge-log.json",
-               "photos-35-merge-ingest.db", "photos-35-archive-manifest.json", "photos-35-archive.tar.gz",
-               "photos-00-sealed.json")
+               "photos-35-merge-ingest.db", "photos-35-archive-manifest.json", "photos-00-sealed.json")
     for name, folders in (("default", None), ("renamed", renamed)):
         ws, lib = _ws(tmp_path, [{"fp": "A", "dest": "Trip", "final_name": "a.jpg"}], name=name, folders=folders)
         utils.CONFIG.clear(); utils.CONFIG.update(utils.default_config())   # a run of its own: nothing read yet
@@ -1697,6 +1703,7 @@ def test_merge_keeps_its_records_in_the_one_control_directory(tmp_path):
         assert merge._run_locked_workflow("execute", str(ws)) == 0, name
         for rec in records:
             assert (ws / ".photos-ingest" / rec).is_file(), (name, rec)
+        assert os.path.isfile(_merge_archive(ws / ".photos-ingest")), name
         plan_id = json.load(open(_ctl(ws, "photos-30-merge-plan.json")))["plan_id"]
         assert (ws / ".photos-ingest" / f"journal-{plan_id}.json").is_file(), name
         assert sorted(os.listdir(ws)) == sorted([".photos-ingest", *(folders.values() if folders else MANAGED)]), name
@@ -2736,3 +2743,47 @@ def test_an_unrecorded_place_is_not_counted_for_a_photo_renamed_since(tmp_path, 
     merge._run_locked_workflow("plan", str(ws))
     sources = [r["by_dest_source"] for r in _records(ws)]
     assert "6-photos-by-dest/Trip/renamed.jpg" in sources and f"6-photos-by-dest/Trip/{left}" not in sources
+
+
+@pytest.mark.spec("RUL-merge_package_named_by_time", "BLD-merge_archive_name",
+                  test="TST-merge_execute-merge_package_named_for_the_minute_it_was_made")
+def test_merge_package_named_for_the_minute_it_was_made(tmp_path):
+    """Merge's package is named `photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz`, the minute it was made in the host's
+    local time, so the packages of many workspaces can lie side by side in one folder; the run names it."""
+    import re
+    import tarfile
+    from datetime import datetime
+    ws, _lib = _ws(tmp_path, [{"fp": "A", "dest": "Trip", "final_name": "a.jpg"}])
+    ctl = ws / ".photos-ingest"
+    assert merge._run_locked_workflow("plan", str(ws)) == 0
+    before = datetime.now().astimezone().replace(second=0, microsecond=0)
+    assert merge._run_locked_workflow("execute", str(ws)) == 0
+    after = datetime.now().astimezone()
+    name = os.path.basename(_merge_archive(ctl))
+    m = re.fullmatch(r"photos-35-archive-(\d{4}-\d{2}-\d{2}-\d{2}-\d{2})\.tar\.gz", name)
+    assert m, name
+    made = datetime.strptime(m.group(1), "%Y-%m-%d-%H-%M").astimezone()
+    assert before <= made <= after
+    assert not (ctl / "photos-35-archive.tar.gz").exists()
+    with tarfile.open(ctl / name) as tar:
+        assert ".photos-ingest/photos-35-archive-manifest.json" in tar.getnames()
+
+
+@pytest.mark.spec("BLD-merge_archive_name", "BLD-archive_manifest",
+                  test="TST-merge_execute-merge_package_name_carries_the_local_time")
+def test_merge_package_name_carries_the_local_time(tmp_path, monkeypatch):
+    """The name is the local time of the moment given, whatever zone that moment was given in; and a package so named
+    is one no later package carries."""
+    from datetime import datetime, timezone
+    monkeypatch.setenv("TZ", "Europe/Bucharest")
+    import time
+    time.tzset()
+    try:
+        assert utils.merge_archive_name(datetime(2026, 12, 2, 12, 30, 59, tzinfo=timezone.utc)) == \
+            "photos-35-archive-2026-12-02-14-30.tar.gz"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert utils._not_archived("photos-35-archive-2026-12-02-14-30.tar.gz")
+    assert utils._not_archived("photos-26-archive-001.tar.gz")
+    assert not utils._not_archived("photos-35-archive-manifest.json")

@@ -333,8 +333,10 @@ photos by destination: videos, untimed media, redundant JPEGs and strays stay in
 
 When every photo is in the library, the workspace is **sealed** — done; if any photo was held back, fix
 it and run `merge plan` and `merge execute` again. New photos start a fresh workspace. The full record of
-what was done, and why, is `.photos-ingest/photos-35-archive.tar.gz`: keep it if you want the record when
-the workspace goes away.
+what was done, and why, is `.photos-ingest/photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz`, named for the
+minute merge made it (local time): keep it if you want the record when the workspace goes away. The
+names differ from one workspace to the next, so the packages of many workspaces can be moved into one
+archive folder side by side.
 
 ---
 

@@ -887,8 +887,9 @@ def _not_archived(name: str) -> bool:
             or _ARCHIVE_NAME_RE.search(name) is not None)
 
 
-# An archive, or an earlier one set aside under its -NNN (BLD-geotag_records_versioned): never archived again.
-_ARCHIVE_NAME_RE = re.compile(r"-archive(-\d{3,})?\.tar\.gz$")
+# An archive, an earlier one set aside under its -NNN (BLD-geotag_records_versioned), or merge's, named for the minute
+# it was made (BLD-merge_archive_name): never archived again.
+_ARCHIVE_NAME_RE = re.compile(r"-archive(-\d{3,}|-\d{4}-\d{2}-\d{2}-\d{2}-\d{2})?\.tar\.gz$")
 
 
 def control_archive_members(ws: str, exclude=()) -> list:
@@ -1355,18 +1356,23 @@ def max_suffix(root: str, names) -> int:
 # rewrites another phase's file (RUL-phase_writes_own_records). Consumed by photos-3-merge.
 MERGE_ARCHIVE_MANIFEST = "photos-35-archive-manifest.json"
 GEOTAG_ARCHIVE_MANIFEST = "photos-26-archive-manifest.json"
-MERGE_ARCHIVE = "photos-35-archive.tar.gz"
+
+def merge_archive_name(made_at) -> str:
+    """Merge's package's file name: the minute it was made, in the host's local time, after `photos-35-archive-`, so
+    the packages of many sealed workspaces can be kept side by side in one folder (BLD-merge_archive_name)."""
+    return f"photos-35-archive-{made_at.astimezone():%Y-%m-%d-%H-%M}.tar.gz"
 
 def merge_archive_manifest_path(ws: str) -> str:
     return os.path.join(ws, CONTROL_DIR, MERGE_ARCHIVE_MANIFEST)
 
 def reseal_archival_package(ws: str, *, workspace_name: str, plan_id: str, execution_id: str,
-                            merge_run_id: str, generated_at: str) -> str:
+                            merge_run_id: str, generated_at: str) -> tuple:
     """Re-seal the archival package after a successful merge: list every file of the control directory
     the package carries (merge's photos-31/35 records and the live DB among them) with its SHA-256 in
     merge's own photos-35-archive-manifest.json, which supersedes geotag's photos-26 manifest, and
-    archive them with it into photos-35-archive.tar.gz (BLD-archive_manifest). Reads each file; never
-    mutates another phase's (RUL-phase_writes_own_records). Returns the manifest's SHA-256."""
+    archive them with it into photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz, named for the minute it is made
+    (BLD-merge_archive_name), never an archive among them (BLD-archive_manifest). Reads each file; never mutates
+    another phase's (RUL-phase_writes_own_records). Returns (the manifest's SHA-256, the package's file name)."""
     members = control_archive_members(ws, exclude=(MERGE_ARCHIVE_MANIFEST,))
     contents = {os.path.relpath(rel, CONTROL_DIR): {"path": rel, "sha256": sha256_file(os.path.join(ws, rel))}
                 for rel in members}
@@ -1384,9 +1390,10 @@ def reseal_archival_package(ws: str, *, workspace_name: str, plan_id: str, execu
         "run_metadata": {"generated_at": generated_at},
     }
     digest = write_json_artifact(merge_archive_manifest_path(ws), manifest)
-    write_control_archive(ws, os.path.join(control_dir(ws), MERGE_ARCHIVE),
+    name = merge_archive_name(datetime.now(timezone.utc))
+    write_control_archive(ws, os.path.join(control_dir(ws), name),
                           members + [os.path.relpath(merge_archive_manifest_path(ws), ws)])
-    return digest
+    return digest, name
 
 def quarantine_dir(ws: str) -> str:
     return os.path.join(ws, QUARANTINE_DIR)

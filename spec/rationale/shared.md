@@ -1464,6 +1464,19 @@ Merge adds to the record finalize packaged, so the existing package no longer de
 is the workspace's last act, remaking the package once at its end is what the user always wants.
 :::
 
+:::{rat} The last package leaves the workspace, so its name must say which it is
+:id: RAT-merge_package_named_by_time
+:status: ruled
+:forced: no
+:follows_from: RAT-repackage_automatic
+:justifies: RUL-merge_package_named_by_time
+
+Merge's package is the one the user keeps when the workspace is gone, and the user keeps them together: one folder of
+packages, one for each workspace closed. A name every package shares makes each one overwrite the last there, and says
+nothing of which workspace it was. The minute it was made tells them apart and orders them as the workspaces were
+closed; the local time is the one the user knows the trip and the closing by.
+:::
+
 :::{rat} An empty folder means two things; a mark means one
 :id: RAT-seal_not_folder_state
 :status: ruled

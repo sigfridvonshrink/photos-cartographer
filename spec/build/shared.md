@@ -339,7 +339,7 @@ The control records SHALL be these files in `.photos-ingest/` ({need}`DEF-archiv
   photos-35-fingerprint-map.json   merge-phase artifact: each fingerprint another ImageMagick changed, old value to new (BLD-fingerprint_map)
   photos-35-merge-ingest.db        merge-phase artifact: database image, end of merge (BLD-database_images)
   photos-35-archive-manifest.json  merge-phase artifact: the remade package's manifest, superseding photos-26's (BLD-merge_success_sequence)
-  photos-35-archive.tar.gz         merge-phase artifact: the archival package, remade (BLD-merge_success_sequence)
+  photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz  merge-phase artifact: the archival package, remade (BLD-merge_archive_name)
   executed/<plan id>/              geotag: the decision records each executed plan ran against (BLD-history_kept)
   <artifact>-NNN.<ext>             a superseded plan or decision record, kept when it was replaced (BLD-plan_backups)
   gpx/                             gpx_root, when configured to live here (BLD-gpx_root)
@@ -1256,7 +1256,8 @@ rows of `library_fingerprint_cache` ({need}`BLD-library_file_fingerprinted`); ea
 `geotag finalize` SHALL write `photos-26-complete-log.json` and the database image `photos-26-geotag-ingest.db`, then
 list every file of the control directory but the transient ones — locks, `.tmp-` files and the editor's `<record>.tmp`
 write temporaries, SQLite's `-journal` files, the
-plan memo `photos-00-plan-memo.db`, and any `*-archive.tar.gz` or its `-NNN` copy — and but the tracks' folder where
+plan memo `photos-00-plan-memo.db`, and any `*-archive.tar.gz`, its `-NNN` copy or merge's package
+({need}`BLD-merge_archive_name`) — and but the tracks' folder where
 `gpx_root` lies inside it, or the track files where `gpx_root` is the control directory itself ({need}`BLD-gpx_root`) —
 with its SHA-256 and path in
 `photos-26-archive-manifest.json`, recording the workspace's identity — the init run id prep wrote in the guard — with
@@ -1265,7 +1266,8 @@ the folder's name beside it, and the plan and execution ids, and archive those f
 the `-NNN` copies of its earlier records, writing nothing else but what the workspace check records of an acceptance
 ({need}`BLD-accept_changes`),
 and requiring a ready plan whose execution succeeded ({need}`BLD-finalize_preconditions`). Merge's repackaging does the same
-into `photos-35-archive-manifest.json` and `photos-35-archive.tar.gz` ({need}`BLD-merge_success_sequence`).
+into `photos-35-archive-manifest.json` and its own package ({need}`BLD-merge_success_sequence`,
+{need}`BLD-merge_archive_name`).
 :::
 
 :::{bld} Merge's package manifest
@@ -1584,7 +1586,19 @@ differs first copied whole to the next free `-NNN`.
 
 Only on success — every photo placed or already present, none left, a plan of no photo among them — SHALL merge then,
 in order, write `photos-35-merge-log.json`, `photos-35-fingerprint-map.json`, `photos-35-merge-ingest.db`, the package's
-`photos-35-archive-manifest.json` and `photos-35-archive.tar.gz`, and last the seal.
+`photos-35-archive-manifest.json` and the package ({need}`BLD-merge_archive_name`), and last the seal.
+:::
+
+:::{bld} Merge's package's name
+:id: BLD-merge_archive_name
+:status: ruled
+:realises: RUL-merge_package_named_by_time
+:uses: BLD-archive_manifest
+
+Merge's package SHALL be `photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz` in the control directory, the year, month, day,
+hour and minute those of the moment merge makes it, in the host's local time. A package of the same name already there —
+left by a run that failed after making it in the same minute — is replaced; one of an earlier minute is kept, and
+carried by no later package.
 :::
 
 :::{bld} The seal
