@@ -261,7 +261,8 @@ Defined in the shared contract (`spec/intent/shared.md`, `spec/build/shared.md`)
   `photos-02-zone-table.json`, the table of countries downloaded for a host without one (`BLD-zone_table_download`).
   Finalize adds
   `photos-26-finalized-media.json` and the archival package (`photos-26-archive-manifest.json` +
-  `photos-26-archive.tar.gz`); merge remakes it as `photos-35-*`.
+  `photos-26-archive.tar.gz`); merge remakes it as `photos-35-archive-manifest.json` + `photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz`, named
+  for the minute it was made (local time) so many sealed workspaces' packages can share one folder.
 - `photos-00-config.json` is the **workspace config**: seeded on first prep run from the in-code template
   `photos_utils.CONFIG`, then authoritative and hand-edited thereafter.
 - A whole-run lock covers planning *and* execution so runs never overlap.

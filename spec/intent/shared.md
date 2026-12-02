@@ -3297,6 +3297,17 @@ A merge that succeeds SHALL make an archival package of its own, holding its rec
 part of the same run and with no command of its own.
 :::
 
+:::{rul} Merge's package is named for when it was made
+:id: RUL-merge_package_named_by_time
+:status: ruled
+:criticality: low
+:verify: required
+:refines: RUL-merge_repackages
+
+The package a merge makes SHALL be named for the minute it was made, in the host's local time, so that the packages of
+many sealed workspaces can be kept side by side in one folder, none taking another's name.
+:::
+
 :::{rul} Remaking the package re-derives nothing
 :id: RUL-repackage_rederives_nothing
 :status: ruled

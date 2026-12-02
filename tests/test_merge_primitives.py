@@ -338,7 +338,7 @@ def test_reseal_writes_own_manifest_and_never_touches_the_25(tmp_path):
     cal_manifest = os.path.join(cd, "photos-26-archive-manifest.json")
     cal_before = utils.sha256_file(cal_manifest)
 
-    digest = utils.reseal_archival_package(
+    digest, _archive = utils.reseal_archival_package(
         str(ws), workspace_name="ws", plan_id="p1", execution_id="e1",
         merge_run_id="m1", generated_at="2026-06-11T00:00:00Z")
 

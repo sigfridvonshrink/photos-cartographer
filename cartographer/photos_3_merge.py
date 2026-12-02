@@ -1555,14 +1555,15 @@ class MergeWorkflow:
         finally:
             cache.close()
         # 3. Re-seal: merge's own photos-35-archive-manifest.json (supersedes the photos-26 manifest).
-        manifest_sha = reseal_archival_package(
+        manifest_sha, archive = reseal_archival_package(
             ws, workspace_name=os.path.basename(os.path.abspath(ws)), plan_id=plan.get("plan_id"),
             execution_id=execution_id, merge_run_id=execution_id, generated_at=now_iso)
         # 4. Seal — the LAST write of the run; afterwards every phase hard-stops on this workspace.
         write_sealed_marker(ws, execution_id, library_root)
         return {"sealed": True, "merge_log": MERGE_LOG_ARTIFACT, "fingerprint_map": FINGERPRINT_MAP_ARTIFACT,
                 "mapped": len(fp_map["photos"]), "db_snapshot": MERGE_DB_SNAPSHOT,
-                "archive_manifest": "photos-35-archive-manifest.json", "manifest_sha256": manifest_sha}
+                "archive_manifest": "photos-35-archive-manifest.json", "manifest_sha256": manifest_sha,
+                "archive": archive}
 
     def _build_summary(self, ws, plan, library_root, results, snapshot, status, now_iso,
                        execution_id, jobs, finished_at=None, extra_failures=None, orphans_swept=0):
@@ -1727,8 +1728,9 @@ class MergeWorkflow:
         if mapped:
             reporter.log(f"{mapped} photo(s) merged under a fingerprint this ImageMagick changed; each old value is "
                          f"mapped to its new one in {FINGERPRINT_MAP_ARTIFACT}.", stream="stdout")
+        archive = (result.get("finalized") or {}).get("archive")
         reporter.log(f"Wrote {MERGE_LOG_ARTIFACT} and {MERGE_DB_SNAPSHOT}; re-sealed the archive "
-              f"(photos-35-archive-manifest.json); sealed the workspace (photos-00-sealed.json). "
+              f"({archive}, listed in photos-35-archive-manifest.json); sealed the workspace (photos-00-sealed.json). "
               "No library file was renamed or overwritten — the workspace is now terminal; "
               "process more media in a fresh workspace.", stream="stdout")
         emit_next_step(reporter, "done — this workspace is sealed (terminal). Start a fresh workspace to "
