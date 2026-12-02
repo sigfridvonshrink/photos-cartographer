@@ -2,6 +2,24 @@
 
 *What was decided and why, newest first. A record: never corrected forward. Per-commit detail is `git log`.*
 
+## 2026-12-02 — a trip to London run through before 3.2
+
+The build was run on a real trip, prep to merge, before the release. It ran through; two things the owner met on the
+way were changed.
+
+- **The editor names countries as people do.** The country picker took its names from the zone database's table,
+  whose names are chosen so that related ones sort together: the United Kingdom is "Britain (UK)", under B, and the
+  owner found no UK in the list. The picker now shows and sorts each country by its usual English name, the browser's
+  own (Unicode CLDR), keeping the table's where the browser has none. Only the shown name changed: the code saved,
+  the table and its fingerprint are the zone database's, so no plan went stale. One rule of naming for every country
+  was chosen over an exception for the one that was missed.
+- **Merge's package is named for the minute it was made**: `photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz`, in the host's
+  local time. The package is what is kept when a sealed workspace goes, and the owner keeps them together — *"an
+  workspace archival folder where many such archives would be stored"* — where one name shared by all would have each
+  overwrite the last. A package of an earlier minute, left by a run that failed before the seal, is kept and carried by
+  no later one. Finalize's package keeps its name: merge's supersedes it. A rule, its reason and the build item that
+  names the file were added to the corpus.
+
 ## 2026-11-21 — the corpus read against itself: seventeen contradictions ruled
 
 The corpus was read without the code, a reader to each phase and one to the shared contract, for rules that cannot

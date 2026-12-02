@@ -47,6 +47,13 @@ browser; its map tiles and place search use OpenStreetMap at runtime and degrade
 > Just want to look around first? `photos-cartographer edit --demo` opens a read-only tour on bundled
 > example data — no workspace, no setup. See the [editor guide](editor.md).
 
+### Upgrading from 3.1.0
+
+Replace the executable; `photos-config-defaults.json` is unchanged. A workspace begun under 3.1.0 runs on as it is.
+The first `geotag plan` reads every track file once more, since the way tracks are read changed. Merge's package is
+now `.photos-ingest/photos-35-archive-YYYY-MM-DD-HH-MM.tar.gz`, named for the minute it was made: anything that looks
+for `photos-35-archive.tar.gz` by name needs the new pattern.
+
 ### Upgrading from 3.0.0
 
 Replace both files. A workspace begun under 3.0.0 needs four settings added to its
