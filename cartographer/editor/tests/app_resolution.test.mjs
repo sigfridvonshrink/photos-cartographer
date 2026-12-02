@@ -203,3 +203,22 @@ test("an offset set near a GPS group is previewed as picked as geotag counts it:
   mk(-7190, gps, null); assert.match(app.previewEffective(ref), /\(manual\)/);   // no spread sent: an exact match only
   mk(-7200, gps, null); assert.match(app.previewEffective(ref), /GPS group, picked/);
 });
+
+// The zone database names countries its own way ("Britain (UK)", "Korea (South)"); the picker shows and sorts them
+// by their usual English names (Intl.DisplayNames), so the United Kingdom is under U — and still saves the code,
+// the table itself untouched. A code the browser has no name for keeps the table's.
+test("the country picker shows and sorts countries by their usual English names", () => {
+  const table = { GB: { name: "Britain (UK)", zones: ["Europe/London"] },
+                  KR: { name: "Korea (South)", zones: ["Asia/Seoul"] },
+                  BE: { name: "Belgium", zones: ["Europe/Brussels"] },
+                  US: { name: "United States", zones: ["America/New_York", "America/Los_Angeles"] } };
+  assert.deepEqual(app.countryChoices(table), [
+    ["BE", "Belgium (BE) — Europe/Brussels"],
+    ["KR", "South Korea (KR) — Asia/Seoul"],
+    ["GB", "United Kingdom (GB) — Europe/London"],
+    ["US", "United States (US) — 2 timezones"],
+  ]);
+  assert.equal(app.countryName("GB", table.GB), "United Kingdom");
+  assert.equal(table.GB.name, "Britain (UK)");
+  assert.equal(app.countryName("QQ", { name: "Somewhere", zones: [] }), "Somewhere");
+});
