@@ -682,6 +682,19 @@ const leaf = (p) => (p || "").split("/").pop();
 // --- a country, chosen once at the top of its tree (RUL-country_chosen_once) ---
 const tzCell = (dest) => state.work.time?.destinations?.[dest]?.destination_timezone;
 const countryInfo = (code) => (state.work.time?.countries || {})[code] || null;
+// The name a country is shown and sorted by: its usual English name (Intl.DisplayNames, the Unicode CLDR names
+// every browser carries), not the table's. The table's names are the zone database's own (iso3166.tab), picked so
+// subsets sort usefully — "Britain (UK)", "Korea (South)" — which puts a country where nobody looks for it. The
+// shown name only: the table, its fingerprint and the code saved are the zone database's. The table's name stands
+// where the browser has none (`fallback: "none"`: an unknown code gives nothing, not the code back).
+const REGION_NAMES = (() => { try { return new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }); } catch { return null; } })();
+const regionName = (code) => { try { return REGION_NAMES?.of(code) || null; } catch { return null; } };
+const countryName = (code, v = countryInfo(code)) => regionName(code) || v?.name || code;
+// The country picker's choices, [code, label] in the order shown: by the name shown.
+const countryChoices = (table) => Object.entries(table || {})
+  .map(([code, v]) => [code, countryName(code, v), v])
+  .sort((a, b) => a[1].localeCompare(b[1], "en"))
+  .map(([code, name, v]) => [code, `${name} (${code}) — ${v.zones.length === 1 ? v.zones[0] : v.zones.length + " timezones"}`]);
 // The country in effect at `dest` in the WORKING decisions: the one chosen highest above it, or at it.
 // {code, from, zones} or null. The choice highest in the tree stands; nothing inside it chooses another.
 function effectiveCountry(dest) {
@@ -1457,8 +1470,7 @@ function controls(ref) {
     if (Object.keys(table).length) {
       const csel = el("select", { disabled: above ? "" : null },
         el("option", { value: "" }, "— none —"),
-        ...Object.entries(table).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([code, v]) =>
-          el("option", { value: code }, `${v.name} (${code}) — ${v.zones.length === 1 ? v.zones[0] : v.zones.length + " timezones"}`)));
+        ...countryChoices(table).map(([code, label]) => el("option", { value: code }, label)));
       csel.value = above ? k.code : (u.country || "");
       csel.addEventListener("change", () => {
         const removed = csel.value ? clearCountriesInside(ref.dest) : [];
@@ -1467,7 +1479,7 @@ function controls(ref) {
         edit(ref, "country", csel.value);
       });
       wrap.append(el("label", { class: "ctl-field" }, el("span", {}, "In country"), csel));
-      if (above) wrap.append(el("div", { class: "hint" }, `In ${countryInfo(k.code)?.name || k.code}, as said at ${leaf(k.from)}: a country is said once, at the top of its tree.`));
+      if (above) wrap.append(el("div", { class: "hint" }, `In ${countryName(k.code)}, as said at ${leaf(k.from)}: a country is said once, at the top of its tree.`));
       else if (k && k.zones.length > 1) wrap.append(el("div", { class: "hint" }, `${k.zones.length} timezones: each folder inside answers for itself; none is passed down from here.`));
       if (c.country_removed) wrap.append(el("div", { class: "hint warn" },
         `The country said here (${c.country_removed.country}) was removed by the last run: ${leaf(c.country_removed.because)} above is in ${c.country_removed.country_there}, and so is everything inside it.`));
@@ -1475,7 +1487,7 @@ function controls(ref) {
     const sel = tzSelect(u.manual_iana_timezone, (v) => edit(ref, "manual_iana_timezone", v), false, k ? k.zones : null);
     wrap.append(el("label", { class: "ctl-field" }, el("span", {}, "Manual timezone"), sel));
     if (!validTz(u.manual_iana_timezone)) wrap.append(el("div", { class: "err" }, "not a valid IANA timezone"));
-    else if (refInvalid(ref)) wrap.append(el("div", { class: "err" }, `not a timezone of ${countryInfo(k.code)?.name || k.code}`));
+    else if (refInvalid(ref)) wrap.append(el("div", { class: "err" }, `not a timezone of ${countryName(k.code)}`));
   } else if (ref.kind === "offset") {
     for (const note of offsetCellNotes(c)) wrap.append(el("div", { class: "hint warn" }, note));
     if (c.clock_change) wrap.append(clockChangeControls(ref));
@@ -2597,7 +2609,7 @@ export {
   cellAt, cellStatus, statusOf, wouldResolve, zoneSettled, previewTz, previewFallback, refInvalid, isDirty, state,
   offsetGroups, dateRange, fmtDate, peerKeys, parseLatLon, coordText, contiguousRange,
   groupChoice, chosenOffset, inConflict, proposalTaken, proposalNotes, driftConfirmHolds, driftConfirmFields, driftCorrectionFields, driftTracksHold, driftStaleReason, acceptFields, acceptHolds, tracksNote,
-  zoneContradiction, offsetCellNotes, zoneSpokenFor, zoneDespiteFields, effectiveCountry, clearCountriesInside,
+  zoneContradiction, offsetCellNotes, zoneSpokenFor, zoneDespiteFields, effectiveCountry, clearCountriesInside, countryName, countryChoices,
   clockChangeHolds, clockChangePartsGiven, clockChangeFields, clockChangePart, clockChangeWritten, previewEffective, heldTimeKeepable, contradictedNote, takeTrackPosition, neighbourDayNote,
   timeRowSequence, groupPicked, chosenEntryOf,
   scrubOffset, scrubSeedIndex, mapKeyFor, savePayload, withChosenCells, reviewOffers, gpsBuckets, fellBackCameras,
